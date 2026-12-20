@@ -48,10 +48,11 @@ jobs:
           version: "0.14.0"
           enable-cache: false
 
-      # D-007: Poetry 1.x, like rich's own CI. Poetry 2.x refuses rich's stale
-      # lock files; 1.x installs exactly the locked versions and only warns.
-      - name: Install Poetry 1.8.5
-        run: pipx install "poetry==1.8.5"
+      # D-007 amendment (setup s3): Poetry 1.3.1, the version rich's own CI pinned.
+      # Poetry >= 1.8 refuses rich's stale lock files; <= 1.7.1 installs exactly
+      # the locked versions and only warns (docs/bugs/001).
+      - name: Install Poetry 1.3.1
+        run: pipx install "poetry==1.3.1"
 
       # T9: inputs reach the shell only through env, and run_commit.sh validates them.
       - name: Install and test one commit
