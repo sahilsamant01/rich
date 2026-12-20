@@ -28,7 +28,7 @@ PYTHON_VERSION="3.12"
 mkdir -p "$OUT"
 WORK="${RUNNER_TEMP:-/tmp}/target"
 export PYTHONDONTWRITEBYTECODE=1
-fetch_ok=0 installer=none install_ok=0
+fetch_ok=0 installer=none install_ok=0 lock_stale=0
 a1_status="" a1_exit="" a1_seconds="" a2_status="" a2_exit="" a2_seconds=""
 
 status_from_exit() {  # pytest exit code -> schema status
@@ -64,6 +64,9 @@ if [ "$fetch_ok" = 1 ]; then
     { poetry env use "python$PYTHON_VERSION" && timeout 900 poetry install --no-interaction; } \
       >>"$OUT/install.log" 2>&1 && install_ok=1
     RUN=(poetry run)
+    # D-007: Poetry 1.x warns instead of failing when pyproject.toml changed
+    # after the lock was written; record it so these commits can be studied apart.
+    grep -q "not consistent with pyproject.toml" "$OUT/install.log" && lock_stale=1
   fi
 fi
 
@@ -101,7 +104,7 @@ else
 fi
 
 # --- 4. meta.json (values passed through the environment, not quoted shell) -
-SHA="$SHA" PR_NUMBER="$PR_NUMBER" FETCH_OK="$fetch_ok" INSTALLER="$installer" \
+SHA="$SHA" PR_NUMBER="$PR_NUMBER" FETCH_OK="$fetch_ok" INSTALLER="$installer" LOCK_STALE="$lock_stale" \
 A1_STATUS="$a1_status" A1_EXIT="$a1_exit" A1_SECONDS="$a1_seconds" \
 A2_STATUS="$a2_status" A2_EXIT="$a2_exit" A2_SECONDS="$a2_seconds" \
 UV_VERSION="$(uv --version 2>/dev/null)" POETRY_VERSION="$(poetry --version 2>/dev/null)" \
@@ -121,6 +124,8 @@ def attempt(n):
 print(json.dumps({
     "sha": e["SHA"], "pr_number": int(e["PR_NUMBER"]),
     "fetch_ok": e["FETCH_OK"] == "1", "installer": e["INSTALLER"],
+    "lock_stale": e["LOCK_STALE"] == "1",
+    "setup_sha": e.get("GITHUB_SHA") or None,  # D-007: fork commit holding these scripts
     "attempt1": attempt(1), "attempt2": attempt(2),
     "python": e.get("PY_USED") or None, "os": e.get("ImageOS", "unknown"),
     "uv_version": e.get("UV_VERSION") or None, "poetry_version": e.get("POETRY_VERSION") or None,
